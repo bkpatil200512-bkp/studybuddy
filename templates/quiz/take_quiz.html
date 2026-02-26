@@ -1,0 +1,188 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz - {{ material.title }} - StudyBuddy</title>
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'css/components.css' %}">
+    <link rel="stylesheet" href="{% static 'css/take_quiz.css' %}">  
+</head>
+<body>
+    <div class="quiz-page">
+        <nav class="topbar">
+            <a href="{% url 'landing' %}" class="topbar-logo">
+                <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+                    <rect width="32" height="32" rx="8" fill="#5B4FE9"/>
+                    <path d="M16 8L24 12V20L16 24L8 20V12L16 8Z" fill="white"/>
+                </svg>
+                StudyBuddy
+            </a>
+            <span style="font-size:0.9rem;color:var(--text-secondary);">{{ material.title }}</span>
+            <a href="{% url 'material_detail' material.pk %}" class="btn btn-ghost btn-sm">Exit Quiz</a>
+        </nav>
+
+        <div class="quiz-body">
+
+            {% if difficulty == 'all' and not questions %}
+            <!-- No questions at all -->
+            <div class="empty-state">
+                <p style="font-size:3rem;">📭</p>
+                <p style="color:var(--text-secondary);">No questions generated yet. Go back and generate some!</p>
+                <a href="{% url 'material_detail' material.pk %}" class="btn btn-primary" style="margin-top:1rem;">Go Back</a>
+            </div>
+
+            {% elif not questions and difficulty != 'all' %}
+            <!-- No questions for selected difficulty - show selector again -->
+            <div class="difficulty-screen">
+                <p style="font-size:3rem;">😕</p>
+                <h2>No {{ difficulty }} questions found</h2>
+                <p>Try a different difficulty level</p>
+                <div class="difficulty-options">
+                    <a href="?difficulty=all" class="diff-card all">
+                        <div class="diff-emoji">📚</div>
+                        <div class="diff-label">All</div>
+                        <div class="diff-count">{{ easy_count|add:medium_count|add:hard_count }} questions</div>
+                    </a>
+                    <a href="?difficulty=easy" class="diff-card easy">
+                        <div class="diff-emoji">🟢</div>
+                        <div class="diff-label">Easy</div>
+                        <div class="diff-count">{{ easy_count }} questions</div>
+                    </a>
+                    <a href="?difficulty=medium" class="diff-card medium">
+                        <div class="diff-emoji">🟡</div>
+                        <div class="diff-label">Medium</div>
+                        <div class="diff-count">{{ medium_count }} questions</div>
+                    </a>
+                    <a href="?difficulty=hard" class="diff-card hard">
+                        <div class="diff-emoji">🔴</div>
+                        <div class="diff-label">Hard</div>
+                        <div class="diff-count">{{ hard_count }} questions</div>
+                    </a>
+                </div>
+            </div>
+
+            {% elif difficulty == 'all' and questions and request.GET.difficulty == None %}
+            <!-- Show difficulty selector first -->
+            <div class="difficulty-screen">
+                <h2>Choose Difficulty</h2>
+                <p>Select the difficulty level for your quiz on <strong>{{ material.title }}</strong></p>
+                <div class="difficulty-options">
+                    <a href="?difficulty=all" class="diff-card all">
+                        <div class="diff-emoji">📚</div>
+                        <div class="diff-label">All</div>
+                        <div class="diff-count">{{ easy_count|add:medium_count|add:hard_count }} questions</div>
+                    </a>
+                    <a href="?difficulty=easy" class="diff-card easy">
+                        <div class="diff-emoji">🟢</div>
+                        <div class="diff-label">Easy</div>
+                        <div class="diff-count">{{ easy_count }} questions</div>
+                    </a>
+                    <a href="?difficulty=medium" class="diff-card medium">
+                        <div class="diff-emoji">🟡</div>
+                        <div class="diff-label">Medium</div>
+                        <div class="diff-count">{{ medium_count }} questions</div>
+                    </a>
+                    <a href="?difficulty=hard" class="diff-card hard">
+                        <div class="diff-emoji">🔴</div>
+                        <div class="diff-label">Hard</div>
+                        <div class="diff-count">{{ hard_count }} questions</div>
+                    </a>
+                </div>
+            </div>
+
+            {% else %}
+            <!-- ACTUAL QUIZ -->
+            <form method="POST" action="{% url 'submit_quiz' material.pk %}" id="quizForm">
+                {% csrf_token %}
+                <input type="hidden" name="difficulty" value="{{ difficulty }}">
+
+                <div style="text-align:center;margin-bottom:var(--spacing-lg);">
+                    <span class="difficulty-badge badge-{{ difficulty }}">
+                        {% if difficulty == 'all' %}📚 All Questions
+                        {% elif difficulty == 'easy' %}🟢 Easy
+                        {% elif difficulty == 'medium' %}🟡 Medium
+                        {% elif difficulty == 'hard' %}🔴 Hard
+                        {% elif difficulty == 'retry' %}🔁 Retry Wrong Questions
+                        {% endif %}
+                    </span>
+                </div>
+
+                <div class="quiz-progress-bar">
+                    <div class="quiz-progress-fill" id="progressFill" style="width:0%"></div>
+                </div>
+
+                <div class="question-dots" id="questionDots">
+                    {% for q in questions %}
+                    <div class="dot {% if forloop.first %}current{% endif %}" id="dot-{{ forloop.counter }}"></div>
+                    {% endfor %}
+                </div>
+
+                <div class="quiz-counter" id="quizCounter">Question 1 of {{ questions|length }}</div>
+
+                {% for question in questions %}
+                <div class="question-card {% if not forloop.first %}hidden{% endif %}" id="question-{{ forloop.counter }}">
+                    <div class="question-number">Question {{ forloop.counter }} • <span class="badge-{{ question.difficulty }}" style="font-size:0.75rem;">{{ question.difficulty|capfirst }}</span></div>
+                    <p class="question-text">{{ question.question_text }}</p>
+                    <div class="options-list">
+                        <label class="option-label">
+                            <input type="radio" name="question_{{ question.id }}" value="a">
+                            <div class="option-circle">A</div>
+                            <span class="option-text">{{ question.option_a }}</span>
+                        </label>
+                        <label class="option-label">
+                            <input type="radio" name="question_{{ question.id }}" value="b">
+                            <div class="option-circle">B</div>
+                            <span class="option-text">{{ question.option_b }}</span>
+                        </label>
+                        <label class="option-label">
+                            <input type="radio" name="question_{{ question.id }}" value="c">
+                            <div class="option-circle">C</div>
+                            <span class="option-text">{{ question.option_c }}</span>
+                        </label>
+                        <label class="option-label">
+                            <input type="radio" name="question_{{ question.id }}" value="d">
+                            <div class="option-circle">D</div>
+                            <span class="option-text">{{ question.option_d }}</span>
+                        </label>
+                    </div>
+                </div>
+                {% endfor %}
+
+                <div class="quiz-nav">
+                    <button type="button" class="btn btn-secondary" id="prevBtn" disabled onclick="changeQuestion(-1)">← Previous</button>
+                    <button type="button" class="btn btn-primary" id="nextBtn" onclick="changeQuestion(1)">Next →</button>
+                    <button type="submit" class="btn btn-primary hidden" id="submitBtn">Submit Quiz ✓</button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        const total = {{ questions|length }};
+        let current = 1;
+
+        function changeQuestion(dir) {
+            document.getElementById(`question-${current}`).classList.add('hidden');
+            document.getElementById(`dot-${current}`).classList.remove('current');
+            const answered = document.querySelector(`#question-${current} input:checked`);
+            if (answered) document.getElementById(`dot-${current}`).classList.add('answered');
+            current += dir;
+            document.getElementById(`question-${current}`).classList.remove('hidden');
+            document.getElementById(`dot-${current}`).classList.add('current');
+            document.getElementById('quizCounter').textContent = `Question ${current} of ${total}`;
+            document.getElementById('progressFill').style.width = `${(current / total) * 100}%`;
+            document.getElementById('prevBtn').disabled = current === 1;
+            if (current === total) {
+                document.getElementById('nextBtn').classList.add('hidden');
+                document.getElementById('submitBtn').classList.remove('hidden');
+            } else {
+                document.getElementById('nextBtn').classList.remove('hidden');
+                document.getElementById('submitBtn').classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
