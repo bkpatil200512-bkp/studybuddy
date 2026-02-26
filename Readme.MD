@@ -80,6 +80,7 @@ venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
+
 ### 4. Create `.env` file
 Create a `.env` file in the project root and add:
 ```
